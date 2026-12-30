@@ -243,6 +243,10 @@ console.log(
 
 if (failures.length > 0) {
   for (const failure of failures) {
+    if (process.env.GITHUB_ACTIONS === "true") {
+      const message = failure.replace(/\s*\r?\n\s*/g, " | ").replace(/%/g, "%25").slice(0, 900);
+      console.log(`::error title=carrier smoke::${message}`);
+    }
     console.error(`\n${failure}`);
   }
   process.exit(1);
