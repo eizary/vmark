@@ -590,6 +590,8 @@ const ZH: Record<string, string> = {
   "Use the verification key in CI": "在 CI 中使用校验密钥",
   "Store the key as a pipeline secret such as VMARK_VERIFY_KEY and fail the build when no carrier is found:":
     "将密钥保存为流水线密钥（如 VMARK_VERIFY_KEY），未发现载体时让构建失败：",
+  "The repository also ships a GitHub Action that builds the scanner in the pipeline and writes a SARIF report for code scanning:":
+    "仓库还提供一个 GitHub Action，会在流水线内构建扫描器，并输出可用于代码扫描的 SARIF 报告：",
   "In Node or TypeScript, scanText from @vmark/core returns every decoded carrier:":
     "在 Node 或 TypeScript 中，@vmark/core 的 scanText 会返回所有解码出的载体：",
   "Without exposing the key to the pipeline, call the API with an API key:":

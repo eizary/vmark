@@ -23,6 +23,7 @@
     "test:vectors": "node scripts/generate-test-vectors.mjs --check",
     "check:sdks": "node scripts/check-sdk-versions.mjs",
     "test:carriers": "node scripts/carrier-smoke.mjs",
+    "test:sarif": "node scripts/sarif-smoke.mjs",
     "test:e2e": "npm run test:e2e -w @vmark/server"
   },
   "devDependencies": {

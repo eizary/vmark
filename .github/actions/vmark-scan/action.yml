@@ -1,0 +1,75 @@
+name: VMark scan
+description: Scan sources or build output for VMark watermark carriers and write a SARIF report for GitHub code scanning.
+author: VMark
+
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  key:
+    description: Workspace verification key (VK-...). Pass it from a secret.
+    required: true
+  path:
+    description: File or directory to scan, relative to the workspace root.
+    required: false
+    default: .
+  require:
+    description: Fail the step when no carrier is found (true or false).
+    required: false
+    default: "false"
+  sarif-file:
+    description: Path of the SARIF report written for code scanning.
+    required: false
+    default: vmark-results.sarif
+  report-file:
+    description: Path of the JSON report kept as a build artifact.
+    required: false
+    default: vmark-report.json
+  node-version:
+    description: Node.js version used to build and run the scanner.
+    required: false
+    default: "22"
+
+outputs:
+  findings:
+    description: Number of watermark carriers found.
+    value: ${{ steps.scan.outputs.findings }}
+  sarif-file:
+    description: Path of the SARIF report.
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+    - name: Build the scanner
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_ACTION_PATH/../../.."
+        npm ci --ignore-scripts --no-audit --no-fund
+        npm run build -w @vmark/core -w @vmark/cli
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        VMARK_VERIFY_KEY: ${{ inputs.key }}
+        VMARK_SCAN_PATH: ${{ inputs.path }}
+        VMARK_SCAN_REQUIRE: ${{ inputs.require }}
+        VMARK_SARIF_FILE: ${{ inputs.sarif-file }}
+        VMARK_REPORT_FILE: ${{ inputs.report-file }}
+      run: |
+        set -uo pipefail
+        args=(scan "$VMARK_SCAN_PATH" --key "$VMARK_VERIFY_KEY" --sarif "$VMARK_SARIF_FILE")
+        if [ "$VMARK_SCAN_REQUIRE" = "true" ]; then
+          args+=(--require)
+        fi
+        node "$GITHUB_ACTION_PATH/../../../packages/cli/dist/index.js" "${args[@]}" --json > "$VMARK_REPORT_FILE"
+        status=$?
+        findings=$(node -e 'const fs = require("fs"); try { const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); console.log((data.findings ?? []).length); } catch { console.log(0); }' "$VMARK_REPORT_FILE")
+        echo "findings=$findings" >> "$GITHUB_OUTPUT"
+        echo "VMark scan found $findings carrier(s), report written to $VMARK_REPORT_FILE"
+        exit "$status"

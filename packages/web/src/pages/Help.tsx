@@ -3,21 +3,36 @@ import { ReactNode, useState } from "react";
 import { Card, CodeBlock } from "../components/ui";
 import { useI18n } from "../i18n";
 
-const VERIFY_CURL = `curl -sS -X POST https://vmark.example.com/api/v1/verify/files \\
+const VERIFY_CURL = `curl -sS -X POST https://YOUR_HOST/api/v1/verify/files \\
   -H "X-API-Key: <api-key>" \\
   -H "Content-Type: application/json" \\
   -d '{"files":[{"name":"Telemetry.cs","content":"..."}]}'`;
 
-const ACTIVATION_COMMANDS = `vmark license activate app.lic --fingerprint "$MACHINE_ID" --server https://vmark.example.com --app-version 2.1.0
-vmark license heartbeat --token <activation-token> --server https://vmark.example.com --app-version 2.1.0
-vmark license release --token <activation-token> --server https://vmark.example.com`;
+const ACTIVATION_COMMANDS = `vmark license activate app.lic --fingerprint "$MACHINE_ID" --server https://YOUR_HOST --app-version 2.1.0
+vmark license heartbeat --token <activation-token> --server https://YOUR_HOST --app-version 2.1.0
+vmark license release --token <activation-token> --server https://YOUR_HOST`;
 
 const OFFLINE_VERIFY = `vmark license verify app.lic --public-key vmark-license-public.pem --fingerprint "$MACHINE_ID"`;
 
-const MANIFEST_CURL = `curl -sS https://vmark.example.com/api/v1/projects/<projectId>/releases/manifest`;
+const MANIFEST_CURL = `curl -sS https://YOUR_HOST/api/v1/projects/<projectId>/releases/manifest`;
 
 const SCAN_CLI = `export VMARK_VERIFY_KEY="VK-....-....-....-...."
 vmark scan ./dist --key "$VMARK_VERIFY_KEY" --require --json > vmark-report.json`;
+
+const CI_ACTION = `permissions:
+  contents: read
+  security-events: write
+
+steps:
+  - uses: eizary/vmark/.github/actions/vmark-scan@main
+    with:
+      key: \${{ secrets.VMARK_VERIFY_KEY }}
+      path: dist
+      require: "true"
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always()
+    with:
+      sarif_file: vmark-results.sarif`;
 
 const SCAN_NODE = `import { scanText } from "@vmark/core";
 
@@ -381,6 +396,12 @@ export default function HelpPage() {
               )}
             </Paragraph>
             <CodeBlock code={SCAN_CLI} fileName="ci.sh" />
+            <Paragraph>
+              {t(
+                "The repository also ships a GitHub Action that builds the scanner in the pipeline and writes a SARIF report for code scanning:"
+              )}
+            </Paragraph>
+            <CodeBlock code={CI_ACTION} fileName="workflow.yml" />
             <Paragraph>
               {t("In Node or TypeScript, scanText from @vmark/core returns every decoded carrier:")}
             </Paragraph>

@@ -14,6 +14,7 @@ import {
   verifyLicense,
   verifyStatusList,
 } from "@vmark/core";
+import type { WatermarkPayload } from "@vmark/core";
 
 const EXTENSIONS = new Set(
   Object.values(LANGUAGE_FILE_EXTENSIONS)
@@ -66,6 +67,7 @@ interface CliOptions {
   server: string | null;
   token: string | null;
   appVersion: string | null;
+  sarifPath: string | null;
   json: boolean;
   requireHit: boolean;
 }
@@ -74,7 +76,7 @@ function usage(): void {
   process.stdout.write(`VMark watermark scanner and license verifier
 
 Usage:
-  vmark scan <file-or-directory> --key <VK-...> [--json] [--require]
+  vmark scan <file-or-directory> --key <VK-...> [--sarif <file>] [--json] [--require]
   vmark license verify <license-file> --public-key <pem-file> [--fingerprint <value>] [--status-list <file>] [--json]
   vmark license status <status-list-file> --public-key <pem-file> [--json]
   vmark license activate <license-file> --fingerprint <value> --server <url> [--app-version <version>] [--json]
@@ -88,6 +90,7 @@ Options:
   --server <url>        VMark server base URL, for example http://localhost:4000
   --token <token>       Activation token returned by "license activate"
   --app-version <ver>   Application version reported to activation and heartbeat
+  --sarif <file>        Write the scan findings as a SARIF 2.1.0 report
   --json                Print machine readable output
   --require             Exit with code 1 when no carrier is found
 
@@ -114,6 +117,7 @@ function parseArguments(argv: string[]): CliOptions {
     server: null,
     token: null,
     appVersion: null,
+    sarifPath: null,
     json: false,
     requireHit: false,
   };
@@ -149,6 +153,10 @@ function parseArguments(argv: string[]): CliOptions {
       options.appVersion = argv[++index] ?? null;
     } else if (argument.startsWith("--app-version=")) {
       options.appVersion = argument.slice("--app-version=".length);
+    } else if (argument === "--sarif") {
+      options.sarifPath = argv[++index] ?? null;
+    } else if (argument.startsWith("--sarif=")) {
+      options.sarifPath = argument.slice("--sarif=".length);
     } else if (argument === "--json") {
       options.json = true;
     } else if (argument === "--require") {
@@ -193,6 +201,89 @@ function collectFiles(target: string): string[] {
 function formatStamp(minutes: number): string {
   const date = minutesToDate(minutes);
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+interface ScanFinding {
+  file: string;
+  kind: string;
+  line: number | null;
+  snippet: number;
+  project: number;
+  sequence: number;
+  issuedAt: string;
+}
+
+const SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json";
+const SARIF_RULE_ID = "vmark/carrier";
+
+/** Converts a character offset into a one-based line number. */
+function lineOf(text: string, position: number): number {
+  let line = 1;
+  for (let index = 0; index < position && index < text.length; index++) {
+    if (text[index] === "\n") {
+      line++;
+    }
+  }
+  return line;
+}
+
+/**
+ * A carrier is informational for code scanning: it proves which workspace
+ * issued the code, it is not a defect.
+ */
+function buildSarif(findings: ScanFinding[]): unknown {
+  return {
+    $schema: SARIF_SCHEMA,
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "VMark",
+            informationUri: "https://github.com/eizary/vmark",
+            rules: [
+              {
+                id: SARIF_RULE_ID,
+                name: "WatermarkCarrier",
+                shortDescription: { text: "VMark watermark carrier" },
+                fullDescription: {
+                  text: "Integers in the file decode with the workspace verification key, which proves the carrier was issued by that workspace.",
+                },
+                defaultConfiguration: { level: "note" },
+              },
+            ],
+          },
+        },
+        results: findings.map((finding) => {
+          const uri = finding.file.split(path.sep).join("/");
+          return {
+            ruleId: SARIF_RULE_ID,
+            level: "note",
+            message: {
+              text: `Watermark carrier #${finding.snippet} for project ${finding.project} (issue ${finding.sequence}, ${finding.kind}, issued ${finding.issuedAt})`,
+            },
+            partialFingerprints: {
+              "vmarkCarrier/v1": `${uri}#${finding.project}-${finding.snippet}-${finding.sequence}`,
+            },
+            properties: {
+              projectId: finding.project,
+              snippetId: finding.snippet,
+              snippetSeq: finding.sequence,
+              issuedAt: finding.issuedAt,
+            },
+            locations: [
+              {
+                physicalLocation: {
+                  artifactLocation: { uri, uriBaseId: "%SRCROOT%" },
+                  region: { startLine: finding.line ?? 1, startColumn: 1 },
+                },
+              },
+            ],
+          };
+        }),
+      },
+    ],
+  };
 }
 
 function runLicenseVerify(options: CliOptions): void {
@@ -509,14 +600,7 @@ async function main(): Promise<void> {
   }
 
   const files = collectFiles(options.target);
-  const findings: Array<{
-    file: string;
-    kind: string;
-    snippet: number;
-    project: number;
-    sequence: number;
-    issuedAt: string;
-  }> = [];
+  const findings: ScanFinding[] = [];
   let artifactCount = 0;
 
   for (const file of files) {
@@ -531,17 +615,27 @@ async function main(): Promise<void> {
     if (isArtifact) {
       artifactCount++;
     }
-    const hits = isArtifact
-      ? scanBinary(buffer, [keyBytes]).hits.map((hit) => ({ payload: hit.payload, kind: hit.format }))
-      : scanText(buffer.toString("utf8"), [keyBytes]).hits.map((hit) => ({
-          payload: hit.payload,
-          kind: "source",
-        }));
+    let hits: Array<{ payload: WatermarkPayload; kind: string; line: number | null }>;
+    if (isArtifact) {
+      hits = scanBinary(buffer, [keyBytes]).hits.map((hit) => ({
+        payload: hit.payload,
+        kind: hit.format,
+        line: null,
+      }));
+    } else {
+      const text = buffer.toString("utf8");
+      hits = scanText(text, [keyBytes]).hits.map((hit) => ({
+        payload: hit.payload,
+        kind: "source",
+        line: lineOf(text, hit.position),
+      }));
+    }
 
     for (const hit of hits) {
       findings.push({
         file: path.relative(process.cwd(), file),
         kind: hit.kind,
+        line: hit.line,
         snippet: hit.payload.snippetId,
         project: hit.payload.projectId,
         sequence: hit.payload.snippetSeq,
@@ -570,6 +664,9 @@ async function main(): Promise<void> {
     process.stdout.write(`  files  : ${files.length}\n`);
     process.stdout.write(`  binary : ${artifactCount}\n`);
     process.stdout.write(`  found  : ${findings.length}\n`);
+    if (options.sarifPath) {
+      process.stdout.write(`  sarif  : ${options.sarifPath}\n`);
+    }
     if (findings.length > 0) {
       process.stdout.write("\n");
       for (const finding of findings) {
@@ -580,6 +677,17 @@ async function main(): Promise<void> {
       }
     } else {
       process.stdout.write("\nNo carrier was found for this key.\n");
+    }
+  }
+
+  if (options.sarifPath) {
+    try {
+      fs.writeFileSync(options.sarifPath, JSON.stringify(buildSarif(findings), null, 2) + "\n");
+    } catch (caught) {
+      process.stderr.write(
+        `${caught instanceof Error ? caught.message : "Could not write the SARIF report"}\n`
+      );
+      process.exit(1);
     }
   }
 

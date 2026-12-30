@@ -17,16 +17,38 @@
 
 将校验密钥保存为流水线密钥，例如 `VMARK_VERIFY_KEY`，不要写进仓库、构建脚本或前端环境变量。
 
+仓库自带一个 GitHub Action，会在流水线内自行构建扫描器并把结果写成 SARIF 报告，可直接接入代码扫描：
+
 ```yaml
-# GitHub Actions 示例
-- name: Check watermark
-  env:
-    VMARK_VERIFY_KEY: ${{ secrets.VMARK_VERIFY_KEY }}
-  run: |
-    npm install -g @vmark/cli
-    vmark scan ./dist --key "$VMARK_VERIFY_KEY" --require --json > vmark-report.json
+permissions:
+  contents: read
+  security-events: write
+
+steps:
+  - uses: eizary/vmark/.github/actions/vmark-scan@main
+    with:
+      key: ${{ secrets.VMARK_VERIFY_KEY }}
+      path: dist
+      require: "true"
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always()
+    with:
+      sarif_file: vmark-results.sarif
 ```
 
+- `path` 可以是目录或单个文件，默认 `.`（整个工作区），支持源码、`.dll`、`.class`、`.pyc`、`.so` 等编译产物。
+- `require: "true"` 表示未发现载体时以退出码 1 失败，可直接阻断发布；此时 `upload-sarif` 需要加 `if: always()` 才能照常上传报告。
+- 输出：`findings`（命中数量）、`vmark-results.sarif`（SARIF 2.1.0，结果级别为 note）、`vmark-report.json`（JSON 明细）。
+
+在仓库内也可以直接运行扫描器：
+
+```bash
+npm ci
+npm run build -w @vmark/core -w @vmark/cli
+node packages/cli/dist/index.js scan ./dist --key "$VMARK_VERIFY_KEY" --require --json > vmark-report.json
+```
+
+- `--sarif <file>` 额外写出 SARIF 2.1.0 报告，可直接用 `github/codeql-action/upload-sarif` 上传。
 - `--require` 表示未发现载体时以退出码 1 失败，可直接阻断发布。
 - `--json` 输出结构化结果，便于归档或二次处理。
 - 目录会递归扫描；也可以只传单个文件。
@@ -65,10 +87,10 @@ for (const hit of result.hits) {
 
 ### 3. 通过 HTTP 接口校验
 
-流水线不适合持有密钥时，可创建 API Key，让服务端代为扫描：
+流水线不适合持有密钥时，可创建 API Key，让服务端代为扫描（把 `YOUR_HOST` 替换为控制台域名）：
 
 ```bash
-curl -sS -X POST https://vmark.example.com/api/v1/verify/files \
+curl -sS -X POST https://YOUR_HOST/api/v1/verify/files \
   -H "X-API-Key: <api-key>" \
   -H "Content-Type: application/json" \
   -d '{"files":[{"name":"Telemetry.cs","content":"..."}]}'

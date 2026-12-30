@@ -1,5 +1,8 @@
 # VMark
 
+[![CI](https://github.com/eizary/vmark/actions/workflows/ci.yml/badge.svg)](https://github.com/eizary/vmark/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 VMark helps software vendors prove that code in the wild came from them. It
 stamps source files with invisible, per-customer watermarks, scans arbitrary
 files for those marks, and issues Ed25519 signed licences that customer
@@ -23,6 +26,8 @@ the marketing site.
   revocation.
 - Offline verifier SDKs share one protocol vector suite, starting with Java 17
   and .NET 8 libraries.
+- A bundled GitHub Action scans builds with the workspace key and uploads SARIF
+  findings to code scanning.
 
 ## Layout
 

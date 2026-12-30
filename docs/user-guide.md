@@ -45,19 +45,20 @@
 
 ### 在流水线中校验
 
-在“设置”的“API 密钥”中创建密钥，然后在 CI 中调用接口：
+在“设置”的“API 密钥”中创建密钥，然后在 CI 中调用接口（把 `YOUR_HOST` 替换为控制台的实际域名）：
 
 ```bash
-curl -sS -X POST https://vmark.example.com/api/v1/verify/files \
+curl -sS -X POST https://YOUR_HOST/api/v1/verify/files \
   -H "X-API-Key: <api-key>" \
   -H "Content-Type: application/json" \
   -d '{"files":[{"name":"Telemetry.cs","content":"..."}]}'
 ```
 
-也可以完全在本地扫描，不上传任何内容：
+也可以完全在本地或流水线中扫描，不上传任何内容。仓库提供官方 GitHub Action（用法见开发者集成指南），或在仓库内构建后运行：
 
 ```bash
-vmark scan ./src --key <VK-...> --require
+npm run build -w @vmark/core -w @vmark/cli
+node packages/cli/dist/index.js scan ./src --key <VK-...> --require
 ```
 
 ## 5. 校验密钥
@@ -84,9 +85,9 @@ vmark scan ./src --key <VK-...> --require
 应用只需激活一次，之后在租约到期（默认 900 秒）前发送心跳。命令行封装了这三个调用：
 
 ```bash
-vmark license activate app.lic --fingerprint "$MACHINE_ID" --server https://vmark.example.com --app-version 2.1.0
-vmark license heartbeat --token <activation-token> --server https://vmark.example.com --app-version 2.1.0
-vmark license release --token <activation-token> --server https://vmark.example.com
+vmark license activate app.lic --fingerprint "$MACHINE_ID" --server https://YOUR_HOST --app-version 2.1.0
+vmark license heartbeat --token <activation-token> --server https://YOUR_HOST --app-version 2.1.0
+vmark license release --token <activation-token> --server https://YOUR_HOST
 ```
 
 当席位已全部占用时激活返回 409；当许可证已吊销、已过期或低于最低支持版本时返回 403。
@@ -125,7 +126,7 @@ vmark license verify app.lic --public-key vmark-license-public.pem --status-list
 更新检查无需登录：
 
 ```bash
-curl -sS https://vmark.example.com/api/v1/projects/<projectId>/releases/manifest
+curl -sS https://YOUR_HOST/api/v1/projects/<projectId>/releases/manifest
 ```
 
 返回内容包括 `version`、`minVersion`、`notes`、`downloadUrl` 和 `publishedAt`。
