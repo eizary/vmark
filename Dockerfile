@@ -24,7 +24,7 @@ COPY --from=build --chown=node:node /app/package.json /app/package-lock.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/packages ./packages
 COPY --chown=node:node site ./site
-COPY --from=build --chown=node:node /app/scripts ./scripts
+COPY --chown=node:node scripts ./scripts
 RUN mkdir -p /data && chown -R node:node /data
 
 USER node
