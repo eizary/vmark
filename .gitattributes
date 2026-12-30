@@ -1,0 +1,23 @@
+* text=auto
+
+# Keep source and configuration files in LF so the CI runners and containers
+# see the same bytes that developers commit.
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# Windows entry points keep CRLF.
+*.bat text eol=crlf
+*.ps1 text eol=crlf

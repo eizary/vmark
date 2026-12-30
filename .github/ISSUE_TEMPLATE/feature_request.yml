@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a capability or an improvement.
+labels:
+  - enhancement
+body:
+  - type: input
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do that is hard or impossible today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour you expect, including API shapes if relevant.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Console
+        - API
+        - CLI
+        - Carrier templates
+        - SDK (Java, .NET, Python, Go)
+        - Documentation
+        - Deployment
+    validations:
+      required: true

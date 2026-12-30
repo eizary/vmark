@@ -64,10 +64,10 @@ Terminate TLS at nginx (or another proxy), keep the app on loopback, and set
 ```nginx
 server {
   listen 443 ssl;
-  server_name vmark.example.com;
+  server_name YOUR_HOST;
 
-  ssl_certificate     /etc/letsencrypt/live/vmark.example.com/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/vmark.example.com/privkey.pem;
+  ssl_certificate     /etc/letsencrypt/live/YOUR_HOST/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/YOUR_HOST/privkey.pem;
 
   client_max_body_size 25m;
 
