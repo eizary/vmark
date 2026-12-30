@@ -1,0 +1,15 @@
+{
+  "name": "@vmark/cli",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "vmark": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@vmark/core": "0.1.0"
+  }
+}

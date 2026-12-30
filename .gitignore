@@ -1,0 +1,15 @@
+node_modules/
+dist/
+data/
+.env
+.env.local
+*.log
+.DS_Store
+.vite/
+sdk/java/target/
+sdk/dotnet/**/bin/
+sdk/dotnet/**/obj/
+__pycache__/
+*.pyc
+sdk/python/build/
+sdk/python/src/*.egg-info/

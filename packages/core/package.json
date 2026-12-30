@@ -1,0 +1,14 @@
+{
+  "name": "@vmark/core",
+  "version": "0.1.0",
+  "description": "VMark watermark codec, language carriers and scanner",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/__tests__/core.test.js dist/__tests__/binary.test.js dist/__tests__/license.test.js dist/__tests__/statuslist.test.js dist/__tests__/version.test.js"
+  }
+}

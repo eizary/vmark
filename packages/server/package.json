@@ -1,0 +1,24 @@
+{
+  "name": "@vmark/server",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "test": "npm run build && node --test dist/__tests__/releases.test.js dist/__tests__/migration.test.js",
+    "test:e2e": "npm run build && node test/releases.e2e.mjs && node test/auth.e2e.mjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.5",
+    "@nestjs/core": "^11.0.5",
+    "@nestjs/platform-express": "^11.0.5",
+    "@vmark/core": "0.1.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2"
+  }
+}

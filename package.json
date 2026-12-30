@@ -1,0 +1,32 @@
+{
+  "name": "vmark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VMark - source-level watermarks and licence provenance for software projects",
+  "workspaces": [
+    "packages/core",
+    "packages/server",
+    "packages/cli",
+    "packages/web"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "build": "npm run build -w @vmark/core && npm run build -w @vmark/server && npm run build -w @vmark/cli",
+    "test": "npm run test -w @vmark/core && npm run test -w @vmark/server",
+    "dev:server": "npm run build -w @vmark/core && npm run dev -w @vmark/server",
+    "dev:web": "npm run dev -w @vmark/web",
+    "start": "node packages/server/dist/main.js",
+    "backup": "node scripts/backup-db.mjs",
+    "vectors": "node scripts/generate-test-vectors.mjs",
+    "test:vectors": "node scripts/generate-test-vectors.mjs --check",
+    "check:sdks": "node scripts/check-sdk-versions.mjs",
+    "test:carriers": "node scripts/carrier-smoke.mjs",
+    "test:e2e": "npm run test:e2e -w @vmark/server"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

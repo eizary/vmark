@@ -1,0 +1,19 @@
+services:
+  vmark:
+    build: .
+    image: vmark:local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      VW_PORT: "4000"
+      VW_DB_PATH: /data/vmark.db
+      VW_TRUST_PROXY: "true"
+    ports:
+      - "4000:4000"
+    volumes:
+      - vmark-data:/data
+
+volumes:
+  vmark-data:

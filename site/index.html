@@ -1,0 +1,2207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-en="VMark — Prove ownership of every build" data-zh="VMark — 证明每一次构建的归属">
+      VMark — Prove ownership of every build
+    </title>
+    <meta
+      name="description"
+      content="VMark embeds invisible, key-verifiable carriers into source and binaries, then ties every release to signed licenses, live seat leases and automatic revocation."
+    />
+    <meta property="og:title" content="VMark — Provenance and licensing for software you ship" />
+    <meta
+      property="og:description"
+      content="Watermark source and binaries, verify licenses offline, lease seats online and retire old builds on your terms."
+    />
+    <meta property="og:type" content="website" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 10l4 12 3-8 3 8 4-12' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --ink: #10142a;
+        --ink-2: #171c36;
+        --text: #1a1d2b;
+        --soft: #4a5065;
+        --muted: #6b7284;
+        --line: #e6e8f2;
+        --line-strong: #d7dbea;
+        --bg: #f7f8fd;
+        --surface: #ffffff;
+        --accent: #5b5bf0;
+        --accent-2: #8b5cf6;
+        --accent-soft: #eef0ff;
+        --mint: #10936b;
+        --mint-soft: #e6f7f0;
+        --warn-soft: #fdf4e3;
+        --radius: 18px;
+        --radius-sm: 12px;
+        --shadow-sm: 0 1px 2px rgba(16, 20, 42, 0.05), 0 10px 30px -24px rgba(16, 20, 42, 0.5);
+        --shadow-lg: 0 1px 2px rgba(16, 20, 42, 0.05), 0 40px 90px -50px rgba(24, 26, 70, 0.5);
+        --max: 1180px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        color-scheme: light;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: var(--text);
+        background: var(--bg);
+        line-height: 1.62;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      button {
+        font: inherit;
+      }
+
+      .wrap {
+        width: min(var(--max), 100% - 48px);
+        margin: 0 auto;
+      }
+
+      .skip {
+        position: absolute;
+        left: 16px;
+        top: -60px;
+        z-index: 100;
+        background: var(--ink);
+        color: #fff;
+        padding: 10px 16px;
+        border-radius: 10px;
+        transition: top 0.2s ease;
+      }
+
+      .skip:focus {
+        top: 12px;
+      }
+
+      :focus-visible {
+        outline: 2px solid rgba(91, 91, 240, 0.55);
+        outline-offset: 3px;
+      }
+
+      /* Header */
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        backdrop-filter: blur(14px);
+        background: rgba(247, 248, 253, 0.78);
+        border-bottom: 1px solid transparent;
+        transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .site-header.scrolled {
+        background: rgba(255, 255, 255, 0.86);
+        border-bottom-color: var(--line);
+        box-shadow: 0 12px 30px -30px rgba(16, 20, 42, 0.55);
+      }
+
+      .header-inner {
+        display: flex;
+        align-items: center;
+        gap: 26px;
+        height: 70px;
+      }
+
+      .logo {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        letter-spacing: 0.01em;
+        color: var(--ink);
+        flex: 0 0 auto;
+      }
+
+      .logo-mark {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 10px 22px -10px rgba(99, 102, 241, 0.9);
+      }
+
+      .logo-mark svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 8px;
+      }
+
+      .nav-links a {
+        padding: 8px 11px;
+        border-radius: 9px;
+        color: var(--soft);
+        font-size: 13.5px;
+        transition: color 0.15s ease, background 0.15s ease;
+      }
+
+      .nav-links a:hover {
+        color: var(--ink);
+        background: rgba(91, 91, 240, 0.07);
+      }
+
+      .nav-links .mobile-only {
+        display: none;
+      }
+
+      .header-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .lang-switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 999px;
+      }
+
+      .lang-btn {
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .lang-btn.active {
+        background: var(--ink);
+        color: #fff;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 11px;
+        padding: 10px 16px;
+        font-size: 13.5px;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: transform 0.08s ease, box-shadow 0.18s ease, background 0.18s ease,
+          border-color 0.18s ease;
+        white-space: nowrap;
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn-primary {
+        color: #fff;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        box-shadow: 0 14px 30px -16px rgba(91, 91, 240, 0.95);
+      }
+
+      .btn-primary:hover {
+        background: linear-gradient(135deg, #4744dc, #7c4ded);
+        box-shadow: 0 18px 36px -16px rgba(91, 91, 240, 1);
+      }
+
+      .btn-ghost {
+        background: #fff;
+        border-color: var(--line-strong);
+        color: var(--ink);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .btn-ghost:hover {
+        border-color: #c3c8dd;
+        background: #fbfbff;
+      }
+
+      .btn-dark {
+        background: #fff;
+        color: var(--ink);
+      }
+
+      .btn-dark:hover {
+        background: #f1f2ff;
+      }
+
+      .btn-sm {
+        padding: 7px 13px;
+        font-size: 12.5px;
+        border-radius: 9px;
+      }
+
+      .menu-toggle {
+        display: none;
+        width: 38px;
+        height: 38px;
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 10px;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .menu-toggle span,
+      .menu-toggle span::before,
+      .menu-toggle span::after {
+        display: block;
+        width: 16px;
+        height: 1.6px;
+        background: var(--ink);
+        border-radius: 2px;
+        position: relative;
+        transition: transform 0.2s ease, opacity 0.2s ease;
+      }
+
+      .menu-toggle span::before,
+      .menu-toggle span::after {
+        content: "";
+        position: absolute;
+        left: 0;
+      }
+
+      .menu-toggle span::before {
+        top: -5px;
+      }
+
+      .menu-toggle span::after {
+        top: 5px;
+      }
+
+      .menu-toggle[aria-expanded="true"] span {
+        background: transparent;
+      }
+
+      .menu-toggle[aria-expanded="true"] span::before {
+        top: 0;
+        transform: rotate(45deg);
+      }
+
+      .menu-toggle[aria-expanded="true"] span::after {
+        top: 0;
+        transform: rotate(-45deg);
+      }
+
+      /* Hero */
+      .hero {
+        position: relative;
+        overflow: hidden;
+        padding: 72px 0 64px;
+        background:
+          radial-gradient(880px 460px at 12% -10%, #e4e8ff 0%, transparent 62%),
+          radial-gradient(780px 420px at 96% 4%, #f1e9ff 0%, transparent 58%),
+          linear-gradient(180deg, #f9faff 0%, var(--bg) 100%);
+      }
+
+      .hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: linear-gradient(rgba(91, 91, 240, 0.05) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(91, 91, 240, 0.05) 1px, transparent 1px);
+        background-size: 46px 46px;
+        mask-image: radial-gradient(700px 420px at 50% 0%, #000 0%, transparent 78%);
+        pointer-events: none;
+      }
+
+      .hero-grid {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+        gap: 52px;
+        align-items: center;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent);
+        background: rgba(91, 91, 240, 0.08);
+        border: 1px solid rgba(91, 91, 240, 0.16);
+        padding: 5px 11px;
+        border-radius: 999px;
+      }
+
+      .eyebrow::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      }
+
+      .hero h1 {
+        margin-top: 20px;
+        font-size: clamp(34px, 5.1vw, 56px);
+        line-height: 1.08;
+        letter-spacing: -0.035em;
+        font-weight: 600;
+      }
+
+      .grad {
+        background: linear-gradient(100deg, var(--accent) 0%, #7c5cf5 55%, #b06bff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .hero-sub {
+        margin-top: 20px;
+        font-size: 16px;
+        color: var(--soft);
+        max-width: 560px;
+      }
+
+      .hero-cta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 28px;
+      }
+
+      .hero-trust {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        margin-top: 26px;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      .hero-trust span {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .hero-trust svg {
+        width: 15px;
+        height: 15px;
+        color: var(--mint);
+      }
+
+      /* Product mockup */
+      .mock-stage {
+        position: relative;
+        padding: 10px 6px 18px;
+      }
+
+      .window {
+        border-radius: 20px;
+        background: #fff;
+        border: 1px solid #e4e6f3;
+        box-shadow: 0 60px 120px -60px rgba(30, 32, 90, 0.55), 0 2px 0 rgba(255, 255, 255, 0.8) inset;
+        overflow: hidden;
+        transform: perspective(1200px) rotateY(-3deg) rotateX(1.5deg);
+        transition: transform 0.5s ease;
+      }
+
+      .mock-stage:hover .window {
+        transform: perspective(1200px) rotateY(0deg) rotateX(0deg);
+      }
+
+      .window-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 14px;
+        background: linear-gradient(180deg, #fbfbfe, #f4f5fa);
+        border-bottom: 1px solid #eceef7;
+      }
+
+      .dots {
+        display: flex;
+        gap: 6px;
+      }
+
+      .dots i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #e1e4ef;
+      }
+
+      .url {
+        flex: 1;
+        text-align: center;
+        font-size: 10.5px;
+        color: #8b90a5;
+        background: #fff;
+        border: 1px solid #e9ebf5;
+        border-radius: 7px;
+        padding: 3px 10px;
+        max-width: 220px;
+        margin: 0 auto;
+      }
+
+      .app {
+        display: grid;
+        grid-template-columns: 120px minmax(0, 1fr);
+        min-height: 340px;
+      }
+
+      .app-side {
+        background:
+          radial-gradient(160px 120px at 0% 0%, rgba(124, 94, 255, 0.35), transparent 70%),
+          linear-gradient(180deg, #151a30, #1d1a3b);
+        padding: 12px 9px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .app-brand {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 5px 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        margin-bottom: 6px;
+      }
+
+      .app-brand i {
+        width: 18px;
+        height: 18px;
+        border-radius: 6px;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        display: grid;
+        place-items: center;
+        font-style: normal;
+        font-size: 7px;
+        color: #fff;
+      }
+
+      .app-brand b {
+        font-size: 9.5px;
+        font-weight: 500;
+        color: #eef0ff;
+      }
+
+      .app-nav {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 7px;
+        border-radius: 7px;
+        color: #a7aec9;
+        font-size: 9px;
+      }
+
+      .app-nav i {
+        width: 6px;
+        height: 6px;
+        border-radius: 2px;
+        background: currentColor;
+        opacity: 0.6;
+      }
+
+      .app-nav.active {
+        background: linear-gradient(90deg, rgba(99, 102, 241, 0.34), rgba(139, 92, 246, 0.12));
+        color: #fff;
+      }
+
+      .app-main {
+        padding: 14px 16px 18px;
+        background: #fbfbfe;
+      }
+
+      .app-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      .app-head h4 {
+        margin: 0;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #22263a;
+      }
+
+      .app-head p {
+        font-size: 8.5px;
+        color: #8a90a6;
+        margin-top: 1px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 8px;
+        padding: 3px 7px;
+        border-radius: 999px;
+        background: var(--mint-soft);
+        color: var(--mint);
+        border: 1px solid #cdeade;
+      }
+
+      .pill::before {
+        content: "";
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .mini-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+
+      .mini-stat {
+        background: #fff;
+        border: 1px solid #ebedf6;
+        border-radius: 8px;
+        padding: 7px 8px;
+      }
+
+      .mini-stat span {
+        display: block;
+        font-size: 7.5px;
+        color: #8a90a6;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .mini-stat strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+        color: #1d2136;
+        margin-top: 2px;
+      }
+
+      .mini-table {
+        background: #fff;
+        border: 1px solid #ebedf6;
+        border-radius: 9px;
+        overflow: hidden;
+      }
+
+      .mini-row {
+        display: grid;
+        grid-template-columns: 1.3fr 0.8fr 0.7fr;
+        gap: 6px;
+        align-items: center;
+        padding: 7px 9px;
+        border-bottom: 1px solid #f0f1f8;
+        font-size: 8px;
+        color: #4c5268;
+      }
+
+      .mini-row:last-child {
+        border-bottom: none;
+      }
+
+      .mini-row.head {
+        background: #f8f9fd;
+        font-size: 7px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #9096ac;
+        padding: 5px 9px;
+      }
+
+      .mini-row .mono {
+        font-family: "Cascadia Mono", Consolas, monospace;
+        font-size: 7.5px;
+        color: #23273c;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 7px;
+        padding: 2px 5px;
+        border-radius: 999px;
+        background: var(--mint-soft);
+        color: var(--mint);
+      }
+
+      .tag.gray {
+        background: #f3f4f9;
+        color: #7d8398;
+      }
+
+      .float-card {
+        position: absolute;
+        left: -14px;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        background: #fff;
+        border: 1px solid #e7e9f5;
+        border-radius: 12px;
+        padding: 9px 12px;
+        box-shadow: 0 24px 50px -30px rgba(20, 22, 60, 0.55);
+      }
+
+      .float-card .check {
+        width: 24px;
+        height: 24px;
+        border-radius: 8px;
+        background: var(--mint-soft);
+        color: var(--mint);
+        display: grid;
+        place-items: center;
+      }
+
+      .float-card b {
+        display: block;
+        font-size: 9.5px;
+        font-weight: 500;
+        color: #1c2033;
+      }
+
+      .float-card span {
+        display: block;
+        font-size: 8px;
+        color: #8a90a6;
+      }
+
+      .float-chip {
+        position: absolute;
+        right: -8px;
+        top: 46px;
+        background: #14182b;
+        color: #dfe3f5;
+        font-size: 8.5px;
+        border-radius: 999px;
+        padding: 6px 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        box-shadow: 0 18px 40px -22px rgba(10, 12, 30, 0.8);
+      }
+
+      .float-chip i {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #5ee2b0;
+        box-shadow: 0 0 0 3px rgba(94, 226, 176, 0.18);
+      }
+
+      /* Ecosystem strip */
+      .eco {
+        padding: 22px 0 10px;
+      }
+
+      .eco-inner {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        flex-wrap: wrap;
+        padding: 16px 20px;
+        background: rgba(255, 255, 255, 0.7);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+
+      .eco-label {
+        font-size: 11.5px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .eco-items {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .eco-items span {
+        font-size: 12px;
+        color: var(--soft);
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 999px;
+        padding: 4px 11px;
+      }
+
+      /* Sections */
+      .section {
+        padding: 84px 0;
+        scroll-margin-top: 88px;
+      }
+
+      .section-head {
+        max-width: 700px;
+      }
+
+      .kicker {
+        font-size: 11.5px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .section h2 {
+        margin-top: 12px;
+        font-size: clamp(26px, 3.6vw, 38px);
+        line-height: 1.16;
+        letter-spacing: -0.025em;
+        font-weight: 500;
+      }
+
+      .section-sub {
+        margin-top: 14px;
+        color: var(--soft);
+        font-size: 15px;
+      }
+
+      .problem-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 36px;
+      }
+
+      .problem-card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 22px;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .problem-num {
+        font-family: "Cascadia Mono", Consolas, monospace;
+        font-size: 11px;
+        color: var(--accent);
+        letter-spacing: 0.08em;
+      }
+
+      .problem-card h3 {
+        margin-top: 10px;
+        font-size: 16px;
+        font-weight: 500;
+      }
+
+      .problem-card p {
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+
+      .solution-line {
+        margin-top: 26px;
+        padding: 20px 24px;
+        border-radius: var(--radius);
+        border: 1px solid #dfe3ff;
+        background: linear-gradient(100deg, #f2f3ff, #faf7ff);
+        color: var(--soft);
+        font-size: 15px;
+      }
+
+      .solution-line strong {
+        color: var(--ink);
+        font-weight: 500;
+      }
+
+      /* Features */
+      .features {
+        background: #fff;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .feature-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 40px;
+      }
+
+      .feature {
+        background: #fbfbfe;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 20px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      }
+
+      .feature:hover {
+        transform: translateY(-3px);
+        border-color: #d6daf2;
+        box-shadow: var(--shadow-lg);
+        background: #fff;
+      }
+
+      .feature-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(139, 92, 246, 0.14));
+        color: var(--accent);
+        border: 1px solid rgba(99, 102, 241, 0.14);
+      }
+
+      .feature-icon svg {
+        width: 19px;
+        height: 19px;
+      }
+
+      .feature h3 {
+        margin-top: 14px;
+        font-size: 14.5px;
+        font-weight: 500;
+        letter-spacing: -0.005em;
+      }
+
+      .feature p {
+        margin-top: 7px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      /* How it works */
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 40px;
+        counter-reset: step;
+      }
+
+      .step {
+        position: relative;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 22px 20px 20px;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .step::before {
+        counter-increment: step;
+        content: "0" counter(step);
+        font-family: "Cascadia Mono", Consolas, monospace;
+        font-size: 11px;
+        color: #fff;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        border-radius: 8px;
+        padding: 4px 7px;
+        display: inline-block;
+      }
+
+      .step h3 {
+        margin-top: 12px;
+        font-size: 15px;
+        font-weight: 500;
+      }
+
+      .step p {
+        margin-top: 7px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      /* Developer */
+      .dev-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 48px;
+        align-items: center;
+      }
+
+      .dev-list {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 24px;
+      }
+
+      .dev-item {
+        display: flex;
+        gap: 11px;
+        font-size: 13.5px;
+        color: var(--soft);
+      }
+
+      .dev-item svg {
+        width: 18px;
+        height: 18px;
+        flex: 0 0 18px;
+        color: var(--mint);
+        margin-top: 2px;
+      }
+
+      .dev-item b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+
+      .terminal {
+        border-radius: 16px;
+        background: #0d1120;
+        border: 1px solid #232842;
+        box-shadow: 0 50px 100px -60px rgba(8, 10, 25, 0.9);
+        overflow: hidden;
+      }
+
+      .terminal-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 14px;
+        background: #141a2c;
+        border-bottom: 1px solid #232842;
+        color: #8f98b5;
+        font-size: 11px;
+      }
+
+      .terminal-bar .dots i {
+        background: #2b3350;
+      }
+
+      .terminal-body {
+        padding: 18px 18px 22px;
+        font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+        font-size: 12.3px;
+        line-height: 1.75;
+        color: #c9d1e6;
+        overflow-x: auto;
+      }
+
+      .terminal-body .cmd {
+        color: #8ee6bf;
+      }
+
+      .terminal-body .dim {
+        color: #6e7896;
+      }
+
+      .terminal-body .ok {
+        color: #74e0b2;
+      }
+
+      .terminal-body .warn {
+        color: #e8c27a;
+      }
+
+      .terminal-note {
+        margin-top: 12px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+
+      .terminal-note code {
+        font-family: "Cascadia Mono", Consolas, monospace;
+        font-size: 12px;
+        background: #eef0fb;
+        border: 1px solid #dfe2f4;
+        border-radius: 6px;
+        padding: 1px 5px;
+      }
+
+      /* Security band */
+      .security {
+        background:
+          radial-gradient(760px 380px at 12% 0%, rgba(99, 102, 241, 0.26), transparent 62%),
+          radial-gradient(660px 380px at 92% 100%, rgba(139, 92, 246, 0.22), transparent 60%),
+          #10142a;
+        color: #e8eaf6;
+        padding: 88px 0;
+      }
+
+      .security h2 {
+        color: #fff;
+      }
+
+      .security .kicker {
+        color: #a5b4fc;
+      }
+
+      .security .section-sub {
+        color: #a9b0cb;
+      }
+
+      .security-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 40px;
+      }
+
+      .security-item {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.04);
+        border-radius: var(--radius);
+        padding: 20px;
+      }
+
+      .security-item h3 {
+        font-size: 14px;
+        font-weight: 500;
+        color: #fff;
+      }
+
+      .security-item p {
+        margin-top: 6px;
+        font-size: 13px;
+        color: #a9b0cb;
+      }
+
+      .security-item .tick {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        background: rgba(94, 226, 176, 0.12);
+        color: #5ee2b0;
+        display: grid;
+        place-items: center;
+        margin-bottom: 12px;
+      }
+
+      .security-item svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .security-quote {
+        margin-top: 34px;
+        padding-top: 26px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        color: #cfd5ec;
+        font-size: 14px;
+      }
+
+      .security-quote span {
+        color: #8f98b8;
+        font-size: 12.5px;
+      }
+
+      /* Use cases */
+      .use-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 40px;
+      }
+
+      .use-card {
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: var(--radius);
+        padding: 24px;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .use-tag {
+        display: inline-block;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--accent);
+        background: var(--accent-soft);
+        border-radius: 999px;
+        padding: 3px 9px;
+      }
+
+      .use-card h3 {
+        margin-top: 14px;
+        font-size: 16px;
+        font-weight: 500;
+      }
+
+      .use-card p {
+        margin-top: 8px;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+
+      /* Pricing */
+      .pricing {
+        background: #fff;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .price-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 42px;
+        align-items: stretch;
+      }
+
+      .price-card {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 26px;
+        display: flex;
+        flex-direction: column;
+        background: #fbfbfe;
+      }
+
+      .price-card.featured {
+        background: linear-gradient(180deg, #14182e, #1b1a3d);
+        border-color: #2b2f52;
+        color: #eef0ff;
+        box-shadow: 0 40px 90px -50px rgba(20, 24, 60, 0.8);
+        position: relative;
+      }
+
+      .price-card.featured::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        height: 3px;
+        border-radius: var(--radius) var(--radius) 0 0;
+        background: linear-gradient(90deg, #6366f1, #8b5cf6, #22c58b);
+      }
+
+      .price-badge {
+        align-self: flex-start;
+        font-size: 10.5px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #c7ccff;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 999px;
+        padding: 3px 9px;
+      }
+
+      .price-name {
+        font-size: 15px;
+        font-weight: 500;
+        margin-top: 14px;
+      }
+
+      .price-amount {
+        margin-top: 10px;
+        font-size: 34px;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+
+      .price-amount small {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--muted);
+        letter-spacing: 0;
+      }
+
+      .price-card.featured .price-amount small {
+        color: #9aa3c6;
+      }
+
+      .price-desc {
+        margin-top: 8px;
+        font-size: 12.5px;
+        color: var(--muted);
+        min-height: 38px;
+      }
+
+      .price-card.featured .price-desc {
+        color: #a9b0cb;
+      }
+
+      .price-list {
+        list-style: none;
+        padding: 0;
+        margin: 18px 0 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        font-size: 13px;
+        color: var(--soft);
+      }
+
+      .price-card.featured .price-list {
+        color: #c3c9e2;
+      }
+
+      .price-list li {
+        display: flex;
+        gap: 8px;
+      }
+
+      .price-list li::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+        margin-top: 7px;
+        flex: 0 0 6px;
+      }
+
+      .price-card.featured .price-list li::before {
+        background: #7ee2b8;
+      }
+
+      .price-card .btn {
+        margin-top: auto;
+        width: 100%;
+      }
+
+      .price-note {
+        margin-top: 18px;
+        font-size: 12.5px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      /* FAQ */
+      .faq-list {
+        margin-top: 36px;
+        border-top: 1px solid var(--line);
+      }
+
+      .faq-item {
+        border-bottom: 1px solid var(--line);
+      }
+
+      .faq-item summary {
+        list-style: none;
+        cursor: pointer;
+        padding: 18px 34px 18px 0;
+        position: relative;
+        font-size: 14.5px;
+        color: var(--ink);
+      }
+
+      .faq-item summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .faq-item summary::after {
+        content: "+";
+        position: absolute;
+        right: 4px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 20px;
+        color: var(--muted);
+        font-weight: 300;
+      }
+
+      .faq-item[open] summary::after {
+        content: "\2212";
+      }
+
+      .faq-item p {
+        padding: 0 32px 20px 0;
+        color: var(--muted);
+        font-size: 13.5px;
+        max-width: 780px;
+      }
+
+      /* CTA */
+      .cta {
+        padding: 20px 0 88px;
+      }
+
+      .cta-card {
+        position: relative;
+        overflow: hidden;
+        border-radius: 24px;
+        padding: 56px 44px;
+        color: #fff;
+        background:
+          radial-gradient(520px 260px at 88% 0%, rgba(255, 255, 255, 0.18), transparent 60%),
+          linear-gradient(120deg, #4f46e5 0%, #6d4af0 48%, #8b5cf6 100%);
+        box-shadow: 0 50px 110px -60px rgba(79, 70, 229, 0.9);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+        flex-wrap: wrap;
+      }
+
+      .cta-card h2 {
+        font-size: clamp(25px, 3.4vw, 34px);
+        line-height: 1.18;
+        letter-spacing: -0.02em;
+        font-weight: 500;
+      }
+
+      .cta-card p {
+        margin-top: 10px;
+        color: #ded9ff;
+        font-size: 14px;
+        max-width: 520px;
+      }
+
+      .cta-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .cta-card .btn-ghost {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.32);
+        color: #fff;
+        box-shadow: none;
+      }
+
+      .cta-card .btn-ghost:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      /* Footer */
+      .site-footer {
+        background: #0e1226;
+        color: #aeb5cf;
+        padding: 60px 0 34px;
+      }
+
+      .footer-grid {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr 1fr 1fr;
+        gap: 32px;
+      }
+
+      .footer-brand p {
+        margin-top: 12px;
+        font-size: 12.5px;
+        color: #8b93b1;
+        max-width: 300px;
+      }
+
+      .footer-col h4 {
+        margin: 0 0 12px;
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #7d86a6;
+        font-weight: 500;
+      }
+
+      .footer-col a {
+        display: block;
+        padding: 4px 0;
+        font-size: 13px;
+        color: #b7bed8;
+        transition: color 0.15s ease;
+      }
+
+      .footer-col a:hover {
+        color: #fff;
+      }
+
+      .footer-bottom {
+        margin-top: 44px;
+        padding-top: 20px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: #7d86a6;
+      }
+
+      .footer-bottom a {
+        color: #a8b0cc;
+      }
+
+      /* Reveal */
+      .reveal {
+        opacity: 0;
+        transform: translateY(16px);
+        transition: opacity 0.6s ease, transform 0.6s ease;
+        transition-delay: var(--d, 0ms);
+      }
+
+      .reveal.in {
+        opacity: 1;
+        transform: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        .reveal {
+          opacity: 1;
+          transform: none;
+          transition: none;
+        }
+        .window,
+        .feature {
+          transition: none;
+        }
+      }
+
+      /* Responsive */
+      @media (max-width: 1080px) {
+        .feature-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .steps {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .hero-grid {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 48px;
+        }
+        .mock-stage {
+          max-width: 640px;
+          margin: 0 auto;
+          width: 100%;
+        }
+        .dev-grid {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 32px;
+        }
+        .security-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 900px) {
+        .nav-links {
+          position: fixed;
+          left: 16px;
+          right: 16px;
+          top: 68px;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 2px;
+          padding: 10px;
+          background: #fff;
+          border: 1px solid var(--line);
+          border-radius: 14px;
+          box-shadow: var(--shadow-lg);
+          display: none;
+        }
+        .nav-links.open {
+          display: flex;
+        }
+        .nav-links a {
+          padding: 10px 12px;
+        }
+        .nav-links .mobile-only {
+          display: block;
+        }
+        .menu-toggle {
+          display: inline-flex;
+        }
+        .header-actions .btn-ghost {
+          display: none;
+        }
+        .problem-grid,
+        .use-grid,
+        .price-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .price-card.featured {
+          order: -1;
+        }
+        .footer-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .wrap {
+          width: min(var(--max), 100% - 32px);
+        }
+        .header-inner {
+          height: 62px;
+          gap: 12px;
+        }
+        .nav-links {
+          top: 60px;
+        }
+        .hero {
+          padding: 46px 0 44px;
+        }
+        .hero-sub {
+          font-size: 15px;
+        }
+        .section {
+          padding: 60px 0;
+        }
+        .security {
+          padding: 64px 0;
+        }
+        .security-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .app {
+          grid-template-columns: 96px minmax(0, 1fr);
+          min-height: 300px;
+        }
+        .float-card {
+          left: 4px;
+          bottom: -8px;
+          transform: scale(0.92);
+          transform-origin: left bottom;
+        }
+        .float-chip {
+          right: 0;
+          top: 40px;
+          transform: scale(0.9);
+          transform-origin: right top;
+        }
+        .cta-card {
+          padding: 36px 24px;
+        }
+        .footer-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header" id="top">
+      <div class="wrap header-inner">
+        <a class="logo" href="#top" aria-label="VMark home">
+          <span class="logo-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 6l4 12 3-8 3 8 4-12" />
+            </svg>
+          </span>
+          <span>VMark</span>
+        </a>
+
+        <nav class="nav-links" id="site-nav" aria-label="Primary">
+          <a href="#features" data-en="Product" data-zh="产品">Product</a>
+          <a href="#how" data-en="How it works" data-zh="工作原理">How it works</a>
+          <a href="#security" data-en="Security" data-zh="安全">Security</a>
+          <a href="#pricing" data-en="Pricing" data-zh="定价">Pricing</a>
+          <a href="#faq" data-en="FAQ" data-zh="常见问题">FAQ</a>
+          <a class="mobile-only" href="/login" data-en="Sign in" data-zh="登录">Sign in</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button class="lang-btn" data-lang="en" type="button">EN</button>
+            <button class="lang-btn" data-lang="zh" type="button">中文</button>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="/login" data-en="Sign in" data-zh="登录">Sign in</a>
+          <a class="btn btn-primary btn-sm" href="/login" data-en="Open console" data-zh="打开控制台">Open console</a>
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+            <span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <span class="eyebrow" data-en="Provenance infrastructure for software vendors" data-zh="面向软件厂商的溯源基础设施">Provenance infrastructure for software vendors</span>
+            <h1>
+              <span data-en="Prove ownership of every build." data-zh="证明每一次构建的归属。">Prove ownership of every build.</span><br />
+              <span class="grad" data-en="Without shipping your secrets." data-zh="而无需交出核心机密。">Without shipping your secrets.</span>
+            </h1>
+            <p class="hero-sub" data-en="VMark embeds invisible, key-verifiable carriers into your source and binaries, then ties every release to signed licenses, live seat leases and automatic revocation." data-zh="VMark 会在源码与二进制中嵌入不可见、可用密钥验证的载体，并把每次发布与签名许可证、实时席位租约和自动吊销绑定在一起。">
+              VMark embeds invisible, key-verifiable carriers into your source and binaries, then ties every release to signed licenses, live seat leases and automatic revocation.
+            </p>
+            <div class="hero-cta">
+              <a class="btn btn-primary" href="/login" data-en="Open the console" data-zh="打开控制台">Open the console</a>
+              <a class="btn btn-ghost" href="#how" data-en="See how it works" data-zh="了解工作原理">See how it works</a>
+            </div>
+            <div class="hero-trust">
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg><span data-en="Ed25519 signatures" data-zh="Ed25519 签名">Ed25519 signatures</span></span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg><span data-en="Offline verification" data-zh="离线验证">Offline verification</span></span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg><span data-en="Self-hosted by design" data-zh="可完全私有化部署">Self-hosted by design</span></span>
+            </div>
+          </div>
+
+          <div class="mock-stage reveal" aria-hidden="true">
+            <div class="window">
+              <div class="window-bar">
+                <div class="dots"><i></i><i></i><i></i></div>
+                <div class="url">console.vmark.dev/licenses</div>
+                <div style="width: 30px"></div>
+              </div>
+              <div class="app">
+                <div class="app-side">
+                  <div class="app-brand"><i>VM</i><b>VMark</b></div>
+                  <div class="app-nav"><i></i>Overview</div>
+                  <div class="app-nav"><i></i>Projects</div>
+                  <div class="app-nav active"><i></i>Licenses</div>
+                  <div class="app-nav"><i></i>Audit log</div>
+                </div>
+                <div class="app-main">
+                  <div class="app-head">
+                    <div>
+                      <h4>Licenses</h4>
+                      <p>Acme CLI · workspace production</p>
+                    </div>
+                    <span class="pill">All systems normal</span>
+                  </div>
+                  <div class="mini-stats">
+                    <div class="mini-stat"><span>Seats</span><strong>18 / 25</strong></div>
+                    <div class="mini-stat"><span>Active</span><strong>12</strong></div>
+                    <div class="mini-stat"><span>Revoked</span><strong>0</strong></div>
+                  </div>
+                  <div class="mini-table">
+                    <div class="mini-row head"><span>License</span><span>Version</span><span>Status</span></div>
+                    <div class="mini-row"><span class="mono">LIC-8F2A-4C19</span><span>2.4.0</span><span><span class="tag">active</span></span></div>
+                    <div class="mini-row"><span class="mono">LIC-71BE-9D03</span><span>2.4.0</span><span><span class="tag">active</span></span></div>
+                    <div class="mini-row"><span class="mono">LIC-2C66-1A87</span><span>2.3.1</span><span><span class="tag gray">released</span></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="float-card">
+              <span class="check">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg>
+              </span>
+              <span>
+                <b>VM-LIC-1 verified offline</b>
+                <span>signature ok · fingerprint matched</span>
+              </span>
+            </div>
+            <div class="float-chip"><i></i>Seat lease renewed · 15m</div>
+          </div>
+        </div>
+
+        <div class="wrap eco">
+          <div class="eco-inner">
+            <span class="eco-label" data-en="Carriers for the stacks you already ship" data-zh="适配现有技术栈的载体">Carriers for the stacks you already ship</span>
+            <div class="eco-items">
+              <span>C#</span><span>.NET</span><span>Java</span><span>JVM</span><span>Python</span><span>TypeScript</span>
+              <span>Go</span><span>Rust</span><span>PHP</span><span>Ruby</span><span>Kotlin</span><span>Swift</span><span>C / C++</span>
+              <span>Dart</span><span>Scala</span><span>Groovy</span><span>F#</span><span>VB.NET</span><span>Lua</span><span>Perl</span><span>Elixir</span><span>R</span><span>Objective-C</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="problem">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div class="kicker" data-en="The leak problem" data-zh="泄露难题">The leak problem</div>
+            <h2 data-en="Copied code rarely announces itself." data-zh="代码被复制时，通常不会提前打招呼。">Copied code rarely announces itself.</h2>
+            <p class="section-sub" data-en="When a build leaks, the artifact carries no evidence, the license check is already patched out, and the old release keeps running in the field." data-zh="当构建产物泄露时，文件里没有证据，许可证检查早已被绕过，而旧版本仍在客户环境中运行。">
+              When a build leaks, the artifact carries no evidence, the license check is already patched out, and the old release keeps running in the field.
+            </p>
+          </div>
+
+          <div class="problem-grid">
+            <article class="problem-card reveal" style="--d: 0ms">
+              <div class="problem-num">01</div>
+              <h3 data-en="Attribution disappears" data-zh="归属证据消失">Attribution disappears</h3>
+              <p data-en="A build appears inside another product and nothing in the binary points back to you." data-zh="自己的构建出现在别人的产品里，而二进制中没有任何线索指向你。">A build appears inside another product and nothing in the binary points back to you.</p>
+            </article>
+            <article class="problem-card reveal" style="--d: 80ms">
+              <div class="problem-num">02</div>
+              <h3 data-en="License checks get patched" data-zh="许可证检查被绕过">License checks get patched</h3>
+              <p data-en="Client-side checks are bypassed in minutes when the verification logic ships inside the app." data-zh="当验证逻辑随应用一起发布时，客户端检查几分钟内就会被绕过。">Client-side checks are bypassed in minutes when the verification logic ships inside the app.</p>
+            </article>
+            <article class="problem-card reveal" style="--d: 160ms">
+              <div class="problem-num">03</div>
+              <h3 data-en="Old versions keep running" data-zh="旧版本持续运行">Old versions keep running</h3>
+              <p data-en="A flawed release stays in production because nothing forces customers to update." data-zh="有缺陷的版本仍留在生产环境，因为没有任何机制强制客户更新。">A flawed release stays in production because nothing forces customers to update.</p>
+            </article>
+          </div>
+
+          <p class="solution-line reveal">
+            <span data-en="VMark makes ownership provable and control revocable — at the artifact, license and release level." data-zh="VMark 让归属可证明、控制可撤销——覆盖构建产物、许可证与发布版本三个层面。">VMark makes ownership provable and control revocable — at the artifact, license and release level.</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="section features" id="features">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div class="kicker" data-en="Product" data-zh="产品能力">Product</div>
+            <h2 data-en="One control plane for provenance and licensing." data-zh="一套控制平面，统一管理溯源与许可。">One control plane for provenance and licensing.</h2>
+            <p class="section-sub" data-en="Everything you need to mark an artifact, verify a license and retire a release, without adding an agent to your customers' machines." data-zh="从标记构建产物、验证许可证到下线旧版本，所需能力一应俱全，且无需在客户机器上安装代理。">
+              Everything you need to mark an artifact, verify a license and retire a release, without adding an agent to your customers' machines.
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature reveal" style="--d: 0ms">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h13" /><circle cx="19" cy="16" r="2.4" /></svg></div>
+              <h3 data-en="Invisible carriers" data-zh="不可见载体">Invisible carriers</h3>
+              <p data-en="Generate idiomatic markers for 21 stacks, from C#, Java and Python to Go, Rust, Swift, Kotlin, Dart and embedded C. No protocol strings, no obvious fingerprints." data-zh="为 21 种技术栈生成符合语言习惯的标记，从 C#、Java、Python 到 Go、Rust、Swift、Kotlin、Dart 与嵌入式 C，不包含协议字符串，也不留下明显特征。">Generate idiomatic markers for 21 stacks, from C#, Java and Python to Go, Rust, Swift, Kotlin, Dart and embedded C. No protocol strings, no obvious fingerprints.</p>
+            </article>
+            <article class="feature reveal" style="--d: 60ms">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.4c0 4.4-2.9 7.6-7 9.4-4.1-1.8-7-5-7-9.4V6Z" /><path d="m9.2 12 2 2 3.6-3.8" /></svg></div>
+              <h3 data-en="Offline license verification" data-zh="离线许可证验证">Offline license verification</h3>
+              <p data-en="Licenses are signed VM-LIC-1 envelopes. Any client verifies them with a public key, even air-gapped." data-zh="许可证是签名的 VM-LIC-1 信封，任何客户端都能用公钥验证，断网环境同样适用。">Licenses are signed VM-LIC-1 envelopes. Any client verifies them with a public key, even air-gapped.</p>
+            </article>
+            <article class="feature reveal" style="--d: 120ms">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg></div>
+              <h3 data-en="Seat leases that stay honest" data-zh="真实可靠的席位租约">Seat leases that stay honest</h3>
+              <p data-en="Short-lived heartbeats count real users. Clients that disappear release their seat automatically." data-zh="通过短周期心跳统计真实用户，消失的客户端会自动释放席位。">Short-lived heartbeats count real users. Clients that disappear release their seat automatically.</p>
+            </article>
+            <article class="feature reveal" style="--d: 180ms">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h9M4 18h13" /><path d="m16 15 3 3 3-3" /></svg></div>
+              <h3 data-en="Revocation at the edge" data-zh="触达边缘的吊销">Revocation at the edge</h3>
+              <p data-en="Signed status lists travel offline and are checked in a fixed order, with an explicit expiry." data-zh="签名的吊销清单可离线分发，按固定顺序校验，并带有明确的过期时间。">Signed status lists travel offline and are checked in a fixed order, with an explicit expiry.</p>
+            </article>
+            <article class="feature reveal">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h7l5 5v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2Z" /><path d="M13 3.5v5h5" /><path d="m8.5 14 2 2 4-4" /></svg></div>
+              <h3 data-en="Release gates and forced retirement" data-zh="发布闸门与强制下线">Release gates and forced retirement</h3>
+              <p data-en="Publish a version, set the minimum supported build and let older clients be refused at activation or heartbeat." data-zh="发布版本并设置最低支持版本，旧客户端会在激活或心跳时被拒绝。">Publish a version, set the minimum supported build and let older clients be refused at activation or heartbeat.</p>
+            </article>
+            <article class="feature reveal" style="--d: 60ms">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2.4" /><path d="M3.5 9h17M8 14h3M8 17h6" /></svg></div>
+              <h3 data-en="Multi-tenant control plane" data-zh="多租户控制平面">Multi-tenant control plane</h3>
+              <p data-en="Workspaces, roles, quotas, API keys and an audit trail for every sensitive action." data-zh="工作空间、角色、配额、API 密钥，以及覆盖所有敏感操作的审计日志。">Workspaces, roles, quotas, API keys and an audit trail for every sensitive action.</p>
+            </article>
+            <article class="feature reveal" style="--d: 120ms">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 4 4-4 4M13 16h6" /></svg></div>
+              <h3 data-en="CLI-first workflows" data-zh="CLI 优先的工作流">CLI-first workflows</h3>
+              <p data-en="Verify, activate and heartbeat from CI pipelines or directly on a customer machine." data-zh="可在 CI 流水线或客户机器上直接完成验证、激活与心跳。">Verify, activate and heartbeat from CI pipelines or directly on a customer machine.</p>
+            </article>
+            <article class="feature reveal" style="--d: 180ms">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="5.5" /><path d="m14.5 14.5 5 5" /></svg></div>
+              <h3 data-en="Binary scanning" data-zh="二进制扫描">Binary scanning</h3>
+              <p data-en="Find carriers in .NET, Java, Python and native blobs, and detect tampering with the same key." data-zh="在 .NET、Java、Python 与原生二进制中定位载体，并用同一密钥检测篡改。">Find carriers in .NET, Java, Python and native blobs, and detect tampering with the same key.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="how">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div class="kicker" data-en="How it works" data-zh="工作原理">How it works</div>
+            <h2 data-en="From source to a governed fleet in four steps." data-zh="四步完成从源码到可控客户群的闭环。">From source to a governed fleet in four steps.</h2>
+            <p class="section-sub" data-en="No agents, no mandatory network calls and no vendor account on the client side." data-zh="无需代理、不强制联网，客户端也不需要厂商账号。">No agents, no mandatory network calls and no vendor account on the client side.</p>
+          </div>
+
+          <div class="steps">
+            <article class="step reveal">
+              <h3 data-en="Embed a carrier" data-zh="嵌入载体">Embed a carrier</h3>
+              <p data-en="Issue a carrier for a project and drop the generated code into your build." data-zh="为项目签发载体，把生成的代码放入构建流程。">Issue a carrier for a project and drop the generated code into your build.</p>
+            </article>
+            <article class="step reveal" style="--d: 70ms">
+              <h3 data-en="Sign a license" data-zh="签发许可证">Sign a license</h3>
+              <p data-en="Bind a license to a workspace, project, seat count, expiry and optional fingerprint." data-zh="把许可证绑定到工作空间、项目、席位数、有效期与可选机器指纹。">Bind a license to a workspace, project, seat count, expiry and optional fingerprint.</p>
+            </article>
+            <article class="step reveal" style="--d: 140ms">
+              <h3 data-en="Activate and lease" data-zh="激活并租赁席位">Activate and lease</h3>
+              <p data-en="Clients verify offline, then lease a seat with a heartbeat that expires on its own." data-zh="客户端先离线验证，再通过会自动过期的心跳租用席位。">Clients verify offline, then lease a seat with a heartbeat that expires on its own.</p>
+            </article>
+            <article class="step reveal" style="--d: 210ms">
+              <h3 data-en="Govern the fleet" data-zh="治理客户群">Govern the fleet</h3>
+              <p data-en="Publish releases, revoke licenses, ship signed status lists and read the audit log." data-zh="发布版本、吊销许可证、分发签名吊销清单，并查看审计日志。">Publish releases, revoke licenses, ship signed status lists and read the audit log.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section features" id="developers">
+        <div class="wrap dev-grid">
+          <div>
+            <div class="kicker" data-en="For developers" data-zh="面向开发者">For developers</div>
+            <h2 data-en="Built for the people who ship." data-zh="为真正交付软件的人而设计。">Built for the people who ship.</h2>
+            <div class="dev-list">
+              <div class="dev-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg>
+                <span><b data-en="Offline first." data-zh="离线优先。">Offline first.</b> <span data-en="A valid license never needs a network round trip." data-zh="有效许可证无需任何网络往返。">A valid license never needs a network round trip.</span></span>
+              </div>
+              <div class="dev-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg>
+                <span><b data-en="Deterministic exit codes." data-zh="确定的退出码。">Deterministic exit codes.</b> <span data-en="Wire verification into CI without parsing logs." data-zh="无需解析日志即可把验证接入 CI。">Wire verification into CI without parsing logs.</span></span>
+              </div>
+              <div class="dev-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg>
+                <span><b data-en="JSON on stdout." data-zh="标准输出 JSON。">JSON on stdout.</b> <span data-en="Feed results into your own tooling and dashboards." data-zh="把结果接入你自己的工具与看板。">Feed results into your own tooling and dashboards.</span></span>
+              </div>
+              <div class="dev-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg>
+                <span><b data-en="One binary, one file." data-zh="一个进程，一个数据文件。">One binary, one file.</b> <span data-en="Self-host the API and console with a SQLite database." data-zh="用 SQLite 数据库即可私有化部署 API 与控制台。">Self-host the API and console with a SQLite database.</span></span>
+              </div>
+            </div>
+            <p class="terminal-note" data-en="License envelope: VM-LIC-1.payload.signature, signed with Ed25519 and verified with the public key." data-zh="许可证信封格式：VM-LIC-1.payload.signature，使用 Ed25519 签名并由公钥验证。">
+              License envelope: <code>VM-LIC-1.payload.signature</code>, signed with Ed25519 and verified with the public key.
+            </p>
+          </div>
+
+          <div class="terminal reveal">
+            <div class="terminal-bar">
+              <div class="dots"><i></i><i></i><i></i></div>
+              <span>vmark-cli</span>
+            </div>
+            <div class="terminal-body">
+<span class="dim">$</span> <span class="cmd">vmark license verify acme.lic --public-key key.pem</span><br />
+<span class="ok">valid</span>  lid=LIC-8F2A-4C19  project=Acme CLI  seats=25  exp=2027-06-30<br />
+<br />
+<span class="dim">$</span> <span class="cmd">vmark license activate acme.lic --fingerprint "$MACHINE_ID" --app-version 2.4.0</span><br />
+<span class="ok">seat 3/25 leased</span>  lease=900s  server=licenses.acme.dev<br />
+<br />
+<span class="dim">$</span> <span class="cmd">vmark license heartbeat --token vma_... --app-version 2.4.0</span><br />
+<span class="warn">refused</span>  minimum supported version is 2.4.0 (latest 2.5.1)<br />
+<span class="dim">→ update the application, then retry</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="security" id="security">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div class="kicker" data-en="Security" data-zh="安全">Security</div>
+            <h2 data-en="Verification that does not phone home." data-zh="无需回连的验证。">Verification that does not phone home.</h2>
+            <p class="section-sub" data-en="The trust model is deliberately small: signed documents, public-key verification and a database you control." data-zh="信任模型被刻意做小：签名文档、公钥验证，以及由你掌控的数据库。">The trust model is deliberately small: signed documents, public-key verification and a database you control.</p>
+          </div>
+
+          <div class="security-grid">
+            <div class="security-item reveal">
+              <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg></div>
+              <h3 data-en="Ed25519 everywhere" data-zh="全面采用 Ed25519">Ed25519 everywhere</h3>
+              <p data-en="Licenses and revocation lists are signed. Clients verify with a public key they already trust." data-zh="许可证与吊销清单均为签名文档，客户端使用已信任的公钥验证。">Licenses and revocation lists are signed. Clients verify with a public key they already trust.</p>
+            </div>
+            <div class="security-item reveal" style="--d: 60ms">
+              <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg></div>
+              <h3 data-en="Hashes, not secrets" data-zh="只存哈希，不存明文">Hashes, not secrets</h3>
+              <p data-en="Invitation, reset and activation tokens are stored as SHA-256 hashes and shown once." data-zh="邀请、重置与激活令牌仅存 SHA-256 哈希，且只展示一次。">Invitation, reset and activation tokens are stored as SHA-256 hashes and shown once.</p>
+            </div>
+            <div class="security-item reveal" style="--d: 120ms">
+              <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg></div>
+              <h3 data-en="Tenant isolation" data-zh="租户隔离">Tenant isolation</h3>
+              <p data-en="Workspace scoping, role checks and quota enforcement happen at the operation, not in the UI." data-zh="工作空间范围、角色校验与配额限制在操作层执行，而不是只依赖界面。">Workspace scoping, role checks and quota enforcement happen at the operation, not in the UI.</p>
+            </div>
+            <div class="security-item reveal">
+              <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg></div>
+              <h3 data-en="Revocation with an expiry" data-zh="带有效期的吊销">Revocation with an expiry</h3>
+              <p data-en="Status lists are time-boxed snapshots. Stale lists are rejected instead of silently trusted." data-zh="吊销清单是带时间盒的快照，过期清单会被拒绝，而不是被默默信任。">Status lists are time-boxed snapshots. Stale lists are rejected instead of silently trusted.</p>
+            </div>
+            <div class="security-item reveal" style="--d: 60ms">
+              <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg></div>
+              <h3 data-en="Your data stays yours" data-zh="数据始终归你所有">Your data stays yours</h3>
+              <p data-en="Self-host the control plane. Backups are a single consistent snapshot you can restore." data-zh="控制平面可私有化部署，备份是一份可恢复的一致性快照。">Self-host the control plane. Backups are a single consistent snapshot you can restore.</p>
+            </div>
+            <div class="security-item reveal" style="--d: 120ms">
+              <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10" /></svg></div>
+              <h3 data-en="Audit by default" data-zh="默认审计">Audit by default</h3>
+              <p data-en="Issuance, revocation, quota changes, releases and credential events are recorded." data-zh="签发、吊销、配额变更、版本发布与凭据事件都会被记录。">Issuance, revocation, quota changes, releases and credential events are recorded.</p>
+            </div>
+          </div>
+
+          <div class="security-quote">
+            <span data-en="A license is a signed statement, not a promise from a server." data-zh="许可证是一份签名的声明，而不是服务器的一句承诺。">A license is a signed statement, not a promise from a server.</span>
+            <span data-en="Ed25519 · SHA-256 · SQLite · self-hosted" data-zh="Ed25519 · SHA-256 · SQLite · 私有化部署">Ed25519 · SHA-256 · SQLite · self-hosted</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="use-cases">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div class="kicker" data-en="Use cases" data-zh="适用场景">Use cases</div>
+            <h2 data-en="Where provenance pays for itself." data-zh="溯源在哪些场景真正产生价值。">Where provenance pays for itself.</h2>
+          </div>
+          <div class="use-grid">
+            <article class="use-card reveal">
+              <span class="use-tag" data-en="Software vendors" data-zh="软件厂商">Software vendors</span>
+              <h3 data-en="Protect desktop and on-prem products" data-zh="保护桌面与本地部署产品">Protect desktop and on-prem products</h3>
+              <p data-en="Mark every shipped build, bind it to a signed license and retire compromised releases without touching customer machines." data-zh="标记每一次交付的构建，绑定签名许可证，并在不接触客户机器的情况下下线存在风险的版本。">Mark every shipped build, bind it to a signed license and retire compromised releases without touching customer machines.</p>
+            </article>
+            <article class="use-card reveal" style="--d: 80ms">
+              <span class="use-tag" data-en="Platform teams" data-zh="平台团队">Platform teams</span>
+              <h3 data-en="Distribute internal tooling with limits" data-zh="带约束地分发内部工具">Distribute internal tooling with limits</h3>
+              <p data-en="Issue time-boxed licenses to teams and contractors. Seats return automatically when a client stops checking in." data-zh="为团队与外包人员签发限时许可证，客户端停止心跳后席位自动回收。">Issue time-boxed licenses to teams and contractors. Seats return automatically when a client stops checking in.</p>
+            </article>
+            <article class="use-card reveal" style="--d: 160ms">
+              <span class="use-tag" data-en="Compliance" data-zh="合规治理">Compliance</span>
+              <h3 data-en="Answer ownership questions with evidence" data-zh="用证据回答归属问题">Answer ownership questions with evidence</h3>
+              <p data-en="Scan a suspicious artifact, verify its carrier and show a signed chain from build to license to release." data-zh="扫描可疑产物，验证其中的载体，并展示从构建到许可证再到发布版本的签名链路。">Scan a suspicious artifact, verify its carrier and show a signed chain from build to license to release.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section pricing" id="pricing">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div class="kicker" data-en="Pricing" data-zh="定价">Pricing</div>
+            <h2 data-en="Price the risk, not the seats." data-zh="为风险定价，而不是为席位定价。">Price the risk, not the seats.</h2>
+            <p class="section-sub" data-en="One prevented leak pays for a year. Start self-hosted, scale when your fleet grows." data-zh="阻止一次泄露，就足够覆盖一整年的成本。从私有化部署开始，随客户规模扩展。">One prevented leak pays for a year. Start self-hosted, scale when your fleet grows.</p>
+          </div>
+
+          <div class="price-grid">
+            <article class="price-card reveal">
+              <div class="price-name" data-en="Community" data-zh="社区版">Community</div>
+              <div class="price-amount">$0 <small data-en="/ forever" data-zh="/ 永久">/ forever</small></div>
+              <p class="price-desc" data-en="For a first pilot on a single product line." data-zh="适合单条产品线的首次试点。">For a first pilot on a single product line.</p>
+              <ul class="price-list">
+                <li data-en="1 workspace · 3 projects" data-zh="1 个工作空间 · 3 个项目">1 workspace · 3 projects</li>
+                <li data-en="Offline license verification" data-zh="离线许可证验证">Offline license verification</li>
+                <li data-en="Carrier generation across 21 stacks" data-zh="覆盖 21 种技术栈的载体生成">Carrier generation across 21 stacks</li>
+                <li data-en="Community support" data-zh="社区支持">Community support</li>
+              </ul>
+              <a class="btn btn-ghost" href="/login" data-en="Start free" data-zh="免费开始">Start free</a>
+            </article>
+
+            <article class="price-card featured reveal" style="--d: 80ms">
+              <span class="price-badge" data-en="Most teams" data-zh="大多数团队">Most teams</span>
+              <div class="price-name" data-en="Business" data-zh="商业版">Business</div>
+              <div class="price-amount">$249 <small data-en="/ month, billed annually" data-zh="/ 月，按年计费">/ month, billed annually</small></div>
+              <p class="price-desc" data-en="For vendors shipping to real customers across many releases." data-zh="适合持续向真实客户交付多个版本的软件厂商。">For vendors shipping to real customers across many releases.</p>
+              <ul class="price-list">
+                <li data-en="Unlimited projects and releases" data-zh="不限项目与发布版本">Unlimited projects and releases</li>
+                <li data-en="Online activation and seat leases" data-zh="在线激活与席位租约">Online activation and seat leases</li>
+                <li data-en="Signed revocation status lists" data-zh="签名吊销清单">Signed revocation status lists</li>
+                <li data-en="Minimum-version release gates" data-zh="最低版本发布闸门">Minimum-version release gates</li>
+                <li data-en="Audit log and API automation" data-zh="审计日志与 API 自动化">Audit log and API automation</li>
+                <li data-en="Priority email support" data-zh="优先邮件支持">Priority email support</li>
+              </ul>
+              <a class="btn btn-dark" href="#contact" data-en="Talk to sales" data-zh="联系我们">Talk to sales</a>
+            </article>
+
+            <article class="price-card reveal" style="--d: 160ms">
+              <div class="price-name" data-en="Enterprise" data-zh="企业版">Enterprise</div>
+              <div class="price-amount" data-en="Custom" data-zh="定制">Custom</div>
+              <p class="price-desc" data-en="For regulated vendors with bespoke deployment and review needs." data-zh="适合对部署方式与安全评审有定制要求的厂商。">For regulated vendors with bespoke deployment and review needs.</p>
+              <ul class="price-list">
+                <li data-en="Unlimited workspaces and members" data-zh="不限工作空间与成员">Unlimited workspaces and members</li>
+                <li data-en="Deployment and upgrade assistance" data-zh="部署与升级协助">Deployment and upgrade assistance</li>
+                <li data-en="Security review and architecture walkthrough" data-zh="安全评审与架构讲解">Security review and architecture walkthrough</li>
+                <li data-en="Custom terms and procurement support" data-zh="自定义条款与采购支持">Custom terms and procurement support</li>
+              </ul>
+              <a class="btn btn-ghost" href="#contact" data-en="Contact us" data-zh="联系我们">Contact us</a>
+            </article>
+          </div>
+          <p class="price-note" data-en="Prices shown in USD. Self-hosted deployment is included on every plan." data-zh="价格以美元计。所有方案均支持私有化部署。">Prices shown in USD. Self-hosted deployment is included on every plan.</p>
+        </div>
+      </section>
+
+      <section class="section" id="faq">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div class="kicker" data-en="FAQ" data-zh="常见问题">FAQ</div>
+            <h2 data-en="Questions teams ask before switching." data-zh="团队在切换前最常问的问题。">Questions teams ask before switching.</h2>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item reveal">
+              <summary data-en="Does VMark require a network connection?" data-zh="VMark 需要联网吗？">Does VMark require a network connection?</summary>
+              <p data-en="No. Licenses verify offline with a public key. Activation and seat heartbeats are optional and use short-lived leases, so a disconnected client keeps working until its lease would have expired." data-zh="不需要。许可证使用公钥离线验证；在线激活与席位心跳是可选的，采用短周期租约，断网客户端可继续工作至租约到期。">No. Licenses verify offline with a public key. Activation and seat heartbeats are optional and use short-lived leases, so a disconnected client keeps working until its lease would have expired.</p>
+            </details>
+            <details class="faq-item reveal">
+              <summary data-en="Which languages and artifacts are supported?" data-zh="支持哪些语言与构建产物？">Which languages and artifacts are supported?</summary>
+              <p data-en="Carriers cover C#, Java, Python, TypeScript, Go, Rust, PHP, Ruby, Kotlin, Swift, C/C++, Dart, Scala, Groovy, F#, VB.NET, Lua, Perl, Elixir, R and Objective-C. The scanner finds carriers in .NET assemblies, JVM classes, Python modules, native binaries and text artifacts." data-zh="载体覆盖 C#、Java、Python、TypeScript、Go、Rust、PHP、Ruby、Kotlin、Swift、C/C++、Dart、Scala、Groovy、F#、VB.NET、Lua、Perl、Elixir、R 与 Objective-C；扫描器可在 .NET 程序集、JVM 类、Python 模块、原生二进制与文本产物中定位载体。">Carriers cover C#, Java, Python, TypeScript, Go, Rust, PHP, Ruby, Kotlin, Swift, C/C++, Dart, Scala, Groovy, F#, VB.NET, Lua, Perl, Elixir, R and Objective-C. The scanner finds carriers in .NET assemblies, JVM classes, Python modules, native binaries and text artifacts.</p>
+            </details>
+            <details class="faq-item reveal">
+              <summary data-en="Can we self-host everything?" data-zh="可以完全私有化部署吗？">Can we self-host everything?</summary>
+              <p data-en="Yes. The control plane is one Node.js process with a SQLite database, served together with the console. Docker, migrations and backup commands are included." data-zh="可以。控制平面是一个 Node.js 进程加一个 SQLite 数据库，与控制台一同提供；包含 Docker、迁移与备份命令。">Yes. The control plane is one Node.js process with a SQLite database, served together with the console. Docker, migrations and backup commands are included.</p>
+            </details>
+            <details class="faq-item reveal">
+              <summary data-en="What happens to offline customers after a revocation?" data-zh="许可证被吊销后，离线客户会怎样？">What happens to offline customers after a revocation?</summary>
+              <p data-en="Revocation travels as a signed, time-boxed status list. A client that cannot refresh it will treat the list as stale, which is a visible state rather than a silent bypass." data-zh="吊销信息以签名且带有效期的清单分发。无法刷新清单的客户端会把清单视为过期，这是一个可见状态，而不是被默默绕过。">Revocation travels as a signed, time-boxed status list. A client that cannot refresh it will treat the list as stale, which is a visible state rather than a silent bypass.</p>
+            </details>
+            <details class="faq-item reveal">
+              <summary data-en="Can we force customers onto a new version?" data-zh="可以强制客户升级到新版本吗？">Can we force customers onto a new version?</summary>
+              <p data-en="Yes. Publish a release with a minimum supported version. Older clients are refused at activation and heartbeat, and their seats are released immediately." data-zh="可以。发布版本时设置最低支持版本，旧客户端会在激活与心跳时被拒绝，席位立即释放。">Yes. Publish a release with a minimum supported version. Older clients are refused at activation and heartbeat, and their seats are released immediately.</p>
+            </details>
+            <details class="faq-item reveal">
+              <summary data-en="Are reset links and tokens stored in plaintext?" data-zh="重置链接与令牌会以明文存储吗？">Are reset links and tokens stored in plaintext?</summary>
+              <p data-en="No. Invitation, password reset and activation tokens are stored as SHA-256 hashes and can only be shown once at creation time." data-zh="不会。邀请、密码重置与激活令牌仅以 SHA-256 哈希存储，且只会在创建时展示一次。">No. Invitation, password reset and activation tokens are stored as SHA-256 hashes and can only be shown once at creation time.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="cta" id="contact">
+        <div class="wrap">
+          <div class="cta-card reveal">
+            <div>
+              <h2 data-en="Ship with proof, not hope." data-zh="带着证据交付，而不是靠运气。">Ship with proof, not hope.</h2>
+              <p data-en="Start with the self-hosted console. Your keys, your data, your audit trail." data-zh="从私有化控制台开始。你的密钥、你的数据、你的审计记录。">Start with the self-hosted console. Your keys, your data, your audit trail.</p>
+            </div>
+            <div class="cta-actions">
+              <a class="btn btn-dark" href="/login" data-en="Open the console" data-zh="打开控制台">Open the console</a>
+              <a class="btn btn-ghost" href="mailto:hello@vmark.dev" data-en="Talk to us" data-zh="联系我们">Talk to us</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="logo" href="#top" style="color: #fff">
+              <span class="logo-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l4 12 3-8 3 8 4-12" /></svg>
+              </span>
+              <span>VMark</span>
+            </a>
+            <p data-en="Provenance and licensing infrastructure for software you ship." data-zh="为你交付的软件提供溯源与许可基础设施。">Provenance and licensing infrastructure for software you ship.</p>
+          </div>
+          <div class="footer-col">
+            <h4 data-en="Product" data-zh="产品">Product</h4>
+            <a href="#features" data-en="Features" data-zh="功能">Features</a>
+            <a href="#how" data-en="How it works" data-zh="工作原理">How it works</a>
+            <a href="#security" data-en="Security" data-zh="安全">Security</a>
+            <a href="#pricing" data-en="Pricing" data-zh="定价">Pricing</a>
+          </div>
+          <div class="footer-col">
+            <h4 data-en="Resources" data-zh="资源">Resources</h4>
+            <a href="#faq" data-en="FAQ" data-zh="常见问题">FAQ</a>
+            <a href="#developers" data-en="Developer workflow" data-zh="开发者工作流">Developer workflow</a>
+          </div>
+          <div class="footer-col">
+            <h4 data-en="Console" data-zh="控制台">Console</h4>
+            <a href="/login" data-en="Sign in" data-zh="登录">Sign in</a>
+            <a href="/login" data-en="Licenses" data-zh="许可证">Licenses</a>
+            <a href="/login" data-en="Audit log" data-zh="审计日志">Audit log</a>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>© 2026 VMark. <span data-en="All rights reserved." data-zh="保留所有权利。">All rights reserved.</span></span>
+          <span data-en="Built for teams that ship software they can prove." data-zh="为能够证明自己软件归属的团队而构建。">Built for teams that ship software they can prove.</span>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var stored = null;
+        try {
+          stored = localStorage.getItem("vmark.site.lang");
+        } catch (error) {
+          stored = null;
+        }
+        var language = stored;
+        if (!language) {
+          language = (navigator.language || "").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
+        }
+
+        function applyLanguage(next) {
+          language = next;
+          root.lang = next === "zh" ? "zh-CN" : "en";
+          document.querySelectorAll("[data-en]").forEach(function (node) {
+            var value = node.getAttribute("data-" + next);
+            if (value !== null) {
+              node.textContent = value;
+            }
+          });
+          var title = document.querySelector("title");
+          if (title) {
+            var titleValue = title.getAttribute("data-" + next);
+            if (titleValue) {
+              document.title = titleValue;
+            }
+          }
+          document.querySelectorAll(".lang-btn").forEach(function (button) {
+            button.classList.toggle("active", button.getAttribute("data-lang") === next);
+            button.setAttribute("aria-pressed", button.getAttribute("data-lang") === next ? "true" : "false");
+          });
+          try {
+            localStorage.setItem("vmark.site.lang", next);
+          } catch (error) {
+            /* storage may be blocked */
+          }
+        }
+
+        document.querySelectorAll(".lang-btn").forEach(function (button) {
+          button.addEventListener("click", function () {
+            applyLanguage(button.getAttribute("data-lang"));
+          });
+        });
+        applyLanguage(language);
+
+        var header = document.querySelector(".site-header");
+        function onScroll() {
+          header.classList.toggle("scrolled", window.scrollY > 8);
+        }
+        onScroll();
+        window.addEventListener("scroll", onScroll, { passive: true });
+
+        var toggle = document.getElementById("menu-toggle");
+        var nav = document.getElementById("site-nav");
+        toggle.addEventListener("click", function () {
+          var open = nav.classList.toggle("open");
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+        nav.querySelectorAll("a").forEach(function (link) {
+          link.addEventListener("click", function () {
+            nav.classList.remove("open");
+            toggle.setAttribute("aria-expanded", "false");
+          });
+        });
+
+        var reveals = document.querySelectorAll(".reveal");
+        if ("IntersectionObserver" in window) {
+          var observer = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                  entry.target.classList.add("in");
+                  observer.unobserve(entry.target);
+                }
+              });
+            },
+            { rootMargin: "0px 0px -8% 0px", threshold: 0.1 }
+          );
+          reveals.forEach(function (element) {
+            observer.observe(element);
+          });
+        } else {
+          reveals.forEach(function (element) {
+            element.classList.add("in");
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

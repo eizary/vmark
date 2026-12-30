@@ -1,0 +1,152 @@
+name: release-sdks
+
+on:
+  push:
+    tags:
+      - "sdk/*/v*"
+  workflow_dispatch:
+    inputs:
+      component:
+        description: SDK component to release
+        required: true
+        type: choice
+        options:
+          - java
+          - dotnet
+          - python
+          - go
+      version:
+        description: Version without the v prefix (for example 0.1.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      component: ${{ steps.meta.outputs.component }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_COMPONENT: ${{ inputs.component }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            component="$INPUT_COMPONENT"
+            version="${INPUT_VERSION#v}"
+          else
+            IFS='/' read -r _ component raw_version <<< "$REF_NAME"
+            version="${raw_version#v}"
+          fi
+          case "$component" in
+            java|dotnet|python|go) ;;
+            *) echo "Unknown SDK component: $component" >&2; exit 1 ;;
+          esac
+          echo "component=$component" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Check package metadata
+        run: node scripts/check-sdk-versions.mjs "${{ steps.meta.outputs.component }}" "${{ steps.meta.outputs.version }}"
+
+  java:
+    needs: prepare
+    if: needs.prepare.outputs.component == 'java'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+      - name: Run tests
+        run: mvn --batch-mode -f sdk/java/pom.xml test
+      - name: Import signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+        run: echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+      - name: Publish to Maven Central
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn --batch-mode -f sdk/java/pom.xml deploy -Prelease -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE"
+
+  dotnet:
+    needs: prepare
+    if: needs.prepare.outputs.component == 'dotnet'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Run tests
+        run: dotnet test sdk/dotnet/VMark.License.Tests/VMark.License.Tests.csproj --configuration Release --nologo
+      - name: Pack
+        run: dotnet pack sdk/dotnet/VMark.License/VMark.License.csproj --configuration Release --output artifacts --nologo
+      - name: Publish to NuGet
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push artifacts/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push artifacts/*.snupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+  python:
+    needs: prepare
+    if: needs.prepare.outputs.component == 'python'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tooling
+        run: python -m pip install --upgrade pip build
+      - name: Run tests
+        run: |
+          python -m pip install -e sdk/python
+          python -m unittest discover -s sdk/python/tests -v
+      - name: Build distributions
+        run: python -m build sdk/python
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: sdk/python/dist/
+
+  go:
+    needs: prepare
+    if: needs.prepare.outputs.component == 'go'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.21"
+          cache: false
+      - name: Vet
+        run: go vet ./...
+        working-directory: sdk/go
+      - name: Run tests
+        run: go test ./...
+        working-directory: sdk/go
+      - name: Explain module publication
+        run: |
+          echo "Tag ${{ github.ref_name }} publishes github.com/eizary/vmark/sdk/go@${{ needs.prepare.outputs.version }} through the Go module proxy."
