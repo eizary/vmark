@@ -68,7 +68,7 @@ function dartAnalyze(_file, dir) {
     path.join(dir, "pubspec.yaml"),
     ['name: carrier_smoke', 'environment:', '  sdk: ">=3.0.0 <4.0.0"', ""].join("\n")
   );
-  run("dart", ["analyze", "--no-fatal-warnings", "--no-fatal-infos", dir], { cwd: dir });
+  run("dart", ["analyze", "--no-fatal-warnings", dir], { cwd: dir });
 }
 
 const CHECKS = {
