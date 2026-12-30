@@ -18,6 +18,11 @@ on:
       version:
         description: Version without the v prefix (for example 0.1.0)
         required: true
+      dry_run:
+        description: Build and test without publishing to registries
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -28,6 +33,7 @@ jobs:
     outputs:
       component: ${{ steps.meta.outputs.component }}
       version: ${{ steps.meta.outputs.version }}
+      dry_run: ${{ steps.meta.outputs.dry_run }}
     steps:
       - name: Fetch source
         run: |
@@ -45,14 +51,17 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           INPUT_COMPONENT: ${{ inputs.component }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             component="$INPUT_COMPONENT"
             version="${INPUT_VERSION#v}"
+            dry_run="${INPUT_DRY_RUN:-true}"
           else
             IFS='/' read -r _ component raw_version <<< "$REF_NAME"
             version="${raw_version#v}"
+            dry_run="false"
           fi
           case "$component" in
             java|dotnet|python|go) ;;
@@ -60,6 +69,8 @@ jobs:
           esac
           echo "component=$component" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+          echo "Releasing $component $version (dry run: $dry_run)"
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -90,10 +101,12 @@ jobs:
       - name: Run tests
         run: mvn --batch-mode -f sdk/java/pom.xml test
       - name: Import signing key
+        if: needs.prepare.outputs.dry_run != 'true'
         env:
           GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
         run: echo "$GPG_PRIVATE_KEY" | gpg --batch --import
       - name: Publish to Maven Central
+        if: needs.prepare.outputs.dry_run != 'true'
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -121,6 +134,7 @@ jobs:
       - name: Pack
         run: dotnet pack sdk/dotnet/VMark.License/VMark.License.csproj --configuration Release --output artifacts --nologo
       - name: Publish to NuGet
+        if: needs.prepare.outputs.dry_run != 'true'
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: |
@@ -155,6 +169,7 @@ jobs:
       - name: Build distributions
         run: python -m build sdk/python
       - name: Publish to PyPI
+        if: needs.prepare.outputs.dry_run != 'true'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: sdk/python/dist/
