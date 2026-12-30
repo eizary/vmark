@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- The repository uses the SHA-256 git object format, which the MSBuild
+         Git tasks cannot read yet. Package metadata declares RepositoryUrl
+         explicitly, so disabling the queries is safe. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>

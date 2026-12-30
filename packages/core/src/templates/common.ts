@@ -49,7 +49,7 @@ const THEMES: Theme[] = [
     digests: ["Checksum", "Digest", "RollingSum", "Fingerprint"],
     accumulators: ["accumulator", "total", "carry", "mixed"],
     indexes: ["index", "cursor", "position", "offset"],
-    params: ["slot", "tick", "bucket", "step"],
+    params: ["slot", "tick", "bucket", "span"],
     weights: ["weight", "sample", "entry", "item"],
   },
   {
